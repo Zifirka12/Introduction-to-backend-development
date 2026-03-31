@@ -1,56 +1,35 @@
-const http = require('http');
-const fs = require('fs');
-const path = require('path');
+import cors from 'cors';
+import express from 'express';
+import booksRouter from './routes/books.js';
+import usersRouter from './routes/users.js';
+import { errorHandler } from './middleware/errorHandler.js';
+import { notFoundHandler } from './middleware/notFound.js';
 
-const server = http.createServer((request, response) => {
-    const url = new URL(request.url, 'http://127.0.0.1');
-    const params = url.searchParams;
-    const keys = Array.from(params.keys());
+const app = express();
 
-    if (keys.length === 0) {
-        response.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
-        response.end('Hello world');
+app.use(
+  cors({
+    origin(origin, callback) {
+      if (!origin || /^https?:\/\/localhost(:\d+)?$/.test(origin)) {
+        callback(null, true);
         return;
-    }
+      }
+      callback(new Error('CORS is not allowed'));
+    },
+  })
+);
 
-    if (keys.length === 1 && keys[0] === 'hello') {
-        const name = params.get('hello') ?? '';
+app.use(express.json());
 
-        if (name.trim().length === 0) {
-            response.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8' });
-            response.end('Enter a name');
-            return;
-        }
-
-        response.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
-        response.end(`Hello ${name}`);
-        return;
-    }
-
-    if (keys.length === 1 && keys[0] === 'users') {
-        const usersPath = path.join(process.cwd(), 'data', 'users.json');
-
-        fs.promises
-            .readFile(usersPath, 'utf8')
-            .then((content) => {
-                response.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
-                response.end(content);
-            })
-            .catch(() => {
-                response.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' });
-                response.end('');
-            });
-
-        return;
-    }
-
-    response.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' });
-    response.end('');
+app.use((req, res, next) => {
+  console.log(req.originalUrl);
+  next();
 });
 
-const host = '127.0.0.1';
-const port = Number(process.env.PORT) || 3003;
+app.use('/users', usersRouter);
+app.use('/books', booksRouter);
 
-server.listen(port, host, () => {
-    console.log(`Сервер запущен по адресу http://${host}:${port}`);
-});
+app.use(notFoundHandler);
+app.use(errorHandler);
+
+export default app;
